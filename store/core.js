@@ -79,6 +79,18 @@ export function getNumberOfPlayers(state) {
     return state.players.length
 }
 
+export function getDeadPlayerFlags(state) {
+    const deadFlags = [0, 0, 0, 0, 0, 0];
+    state.players.forEach((player) => {
+        const hasLethalCommanderDamage = Object.values(player.commanderDamage)
+            .some((damage) => damage >= 21);
+        if (player.id >= 1 && player.id <= 6 && (player.life <= 0 || hasLethalCommanderDamage)) {
+            deadFlags[player.id - 1] = 1;
+        }
+    });
+    return deadFlags;
+}
+
 function updatePlayer(state, player, updateValue) {
     return {
         ...state,

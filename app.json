@@ -39,7 +39,8 @@
           "image": "./assets/splash-test.png",
           "imageWidth": 200
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }

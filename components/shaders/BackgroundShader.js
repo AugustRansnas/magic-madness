@@ -5,6 +5,7 @@ import {shaderMaterial} from "@react-three/drei/native";
 import {StyleSheet, View} from "react-native";
 import * as core from "../../store/core";
 import {useStore} from "../../store/store";
+import {deadSkullEffectGLSL} from "./deadSkullEffect.glsl.js";
 
 const TheShader = shaderMaterial(
     // Uniforms
@@ -12,6 +13,7 @@ const TheShader = shaderMaterial(
         uTime: 0.,
         uResolution: new Vector3(),
         uNumPlayers: 2, // Default to 2 players
+        uDeadFlags: [0, 0, 0, 0, 0, 0],
         uColors: [
             new Vector3(0.83, 0.13, 0.16),  // 0 Mountain (red)
             new Vector3(0.05, 0.41, 0.67),  // 1: Island (blue)
@@ -36,7 +38,9 @@ const TheShader = shaderMaterial(
     uniform vec3 uResolution;
     uniform float uTime;
     uniform int uNumPlayers;
+    uniform float uDeadFlags[6];
     uniform vec3 uColors[6];
+    ${deadSkullEffectGLSL}
 
     float waterHighlight(vec2 p, float time, float foaminess) {
         vec2 i = vec2(p);
@@ -115,7 +119,9 @@ const TheShader = shaderMaterial(
 
         // Blend the segment color with the water effect
         vec3 segmentColor = getSegmentColor(uv);
-       color = mix(segmentColor, color, 0.5);
+        color = mix(segmentColor, color, 0.5);
+
+        color = applyDeadSkullEffect(color, uv, uTime);
         
         gl_FragColor = vec4(color, 1.0);
     }
@@ -124,7 +130,7 @@ const TheShader = shaderMaterial(
 
 extend({TheShader});
 
-function Mesh({numPlayers}) {
+function Mesh({numPlayers, deadFlags}) {
     const mesh = useRef();
     useFrame(({clock}) => {
         mesh.current.material.uniforms.uTime.value = clock.getElapsedTime();
@@ -135,7 +141,11 @@ function Mesh({numPlayers}) {
     return (
         <mesh ref={mesh}>
             <planeGeometry args={[size.width, size.height]}/>
-            <theShader uResolution={[pixelWidth, pixelHeight, 0]} uNumPlayers={numPlayers}/>
+            <theShader
+                uResolution={[pixelWidth, pixelHeight, 0]}
+                uNumPlayers={numPlayers}
+                uDeadFlags={deadFlags}
+            />
         </mesh>
     );
 }
@@ -144,12 +154,13 @@ export default function BackgroundShader() {
     const {state} = useStore();
     const animationEnabled = core.isBackgroundAnimationEnabled(state);
     const numPlayers = core.getNumberOfPlayers(state);
+    const deadFlags = core.getDeadPlayerFlags(state);
 
     return (
         <View style={styles.container}>
             <Canvas>
                 <Suspense fallback={null}>
-                    {animationEnabled && <Mesh numPlayers={numPlayers} />}
+                    {animationEnabled && <Mesh numPlayers={numPlayers} deadFlags={deadFlags}/>}
                 </Suspense>
             </Canvas>
         </View>
