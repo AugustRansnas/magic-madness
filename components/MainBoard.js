@@ -1,33 +1,17 @@
 import React from "react";
-import {StyleSheet, View} from "react-native";
+import {Animated, StyleSheet, View} from "react-native";
 import Menu from "./menu/Menu";
 import Player from "./player/Player";
+import BackgroundShader from "./shaders/BackgroundShader";
 import {useStore} from "../store/store";
 import * as core from "../store/core";
 
-function getRowHeight(numPlayers, rowType) {
-    switch (numPlayers) {
-        case 2: case 3: case 4:
-            return "50%";
-        case 5:
-            return rowType === 'bottom' ? "30%" : "35%";
-        case 6:
-            return (rowType === 'top' || rowType === 'bottom') ? "20%" : "30%";
-        default:
-            return "50%";
-    }
-}
-
-function getMenuAfterIndex(numPlayers) {
-    if (numPlayers <= 4) return 0;
-    if (numPlayers === 5) return 1; // between second pair and bottom player
-    return 1; // 6 players: between the two sideways pairs
-}
+import {getRowHeight} from "../constants/boardLayout";
 
 function PlayerRow({row, numPlayers}) {
-    const height = getRowHeight(numPlayers, row.type);
+    const weight = parseFloat(getRowHeight(numPlayers, row.type));
     return (
-        <View style={[styles.playerRow, {height}]}>
+        <View style={[styles.playerRow, {flexGrow: weight}]}>
             {row.players.map((player) =>
                 <Player key={player.id} player={player}/>
             )}
@@ -39,23 +23,35 @@ export default function MainBoard() {
     const {state} = useStore();
     const rows = core.getPlayerRows(state);
     const numPlayers = core.getNumberOfPlayers(state);
-    const menuAfterIndex = getMenuAfterIndex(numPlayers);
+    const split = numPlayers >= 5 ? 2 : 1;
+    const renderRows = group => group.map(row => (
+        <PlayerRow key={row.players[0].id} row={row} numPlayers={numPlayers}/>
+    ));
 
     return (
         <>
-            {rows.map((row, index) => (
-                <React.Fragment key={index}>
-                    <PlayerRow row={row} numPlayers={numPlayers}/>
-                    {index === menuAfterIndex && <Menu/>}
-                </React.Fragment>
-            ))}
+            {core.isBackgroundAnimationEnabled(state) && <BackgroundShader/>}
+            <Menu>{(strip, upperWeight, lowerWeight) => <>
+                <Animated.View style={[styles.rowGroup, {flexGrow: upperWeight}]}>
+                    {renderRows(rows.slice(0, split))}
+                </Animated.View>
+                {strip}
+                <Animated.View style={[styles.rowGroup, {flexGrow: lowerWeight}]}>
+                    {renderRows(rows.slice(split))}
+                </Animated.View>
+            </>}</Menu>
         </>
     );
 }
 
 const styles = StyleSheet.create({
+    rowGroup: {
+        flexBasis: 0,
+        minHeight: 0
+    },
     playerRow: {
         flexDirection: "row",
-        flexShrink: 1
+        flexBasis: 0,
+        minHeight: 0
     }
 });

@@ -5,18 +5,13 @@ import {
     Pressable,
     View,
     TouchableOpacity,
-    TouchableWithoutFeedback,
 } from "react-native";
-import * as core from "../../../store/core";
-import {useStore} from "../../../store/store";
 import ExoText from "../../buildingblocks/ExoText";
 import CommanderDamage from "./CommanderDamage";
 
-export default function PlayerModal({player, playerHeight, playerWidth}) {
+export default function PlayerModal({player, playerHeight}) {
     const [playerModalVisible, setPlayerModalVisible] = useState(false);
-    const {windowWidth, windowHeight} = core.getWindow();
-    const modalHeight = windowHeight * 0.70;
-    const modalWidth = windowWidth * 0.85;
+    const close = () => setPlayerModalVisible(false);
 
     return (
         <>
@@ -24,31 +19,26 @@ export default function PlayerModal({player, playerHeight, playerWidth}) {
                 animationType="fade"
                 transparent={true}
                 visible={playerModalVisible}
-                onRequestClose={() => setPlayerModalVisible(false)}
+                onRequestClose={close}
             >
-                <TouchableWithoutFeedback onPress={() => setPlayerModalVisible(false)}>
-                    <View style={styles.centeredView}>
-                        <TouchableWithoutFeedback onPress={() => {}}>
-                            <View style={[styles.modalContainer, {
-                                height: modalHeight,
-                                width: modalWidth
-                            }]}>
-                                <TouchableOpacity
-                                    style={styles.closeButton}
-                                    onPress={() => setPlayerModalVisible(false)}
-                                >
-                                    <ExoText style={styles.closeText}>✕</ExoText>
-                                </TouchableOpacity>
-                                <View style={styles.boardArea}>
-                                    <CommanderDamage player={player}/>
-                                </View>
-                            </View>
-                        </TouchableWithoutFeedback>
+                <View style={styles.centeredView}>
+                    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close}/>
+                    <View style={styles.modalGroup}>
+                        <View style={styles.boardArea}>
+                            {playerModalVisible && <CommanderDamage player={player} onClose={close}/>}
+                        </View>
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close commander damage"
+                            style={styles.closeButton} onPress={close}>
+                            <ExoText style={styles.closeText}>✕</ExoText>
+                        </TouchableOpacity>
                     </View>
-                </TouchableWithoutFeedback>
+                </View>
             </Modal>
 
             <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={"Commander damage for seat " + player.id}
+                accessibilityValue={{text: player.life + " life"}}
                 style={[styles.playerModalButton, {top: (playerHeight / 2) - 40}]}
                 onPress={() => setPlayerModalVisible(true)}
             />
@@ -59,29 +49,23 @@ export default function PlayerModal({player, playerHeight, playerWidth}) {
 const styles = StyleSheet.create({
     centeredView: {
         flex: 1,
-        justifyContent: "center",
+        justifyContent: "flex-end",
         alignItems: "center",
+        paddingBottom: 24,
         backgroundColor: "rgba(0,0,0,0.6)",
     },
-    modalContainer: {
-        borderRadius: 16,
-        overflow: "hidden",
-        backgroundColor: "#1a1a1a",
-        shadowColor: "#000",
-        shadowOffset: {width: 0, height: 4},
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
+    modalGroup: {
+        width: "85%",
+        height: "92%",
+        alignItems: "stretch",
     },
     closeButton: {
-        position: "absolute",
-        top: 8,
-        right: 8,
-        zIndex: 10,
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: "rgba(0,0,0,0.5)",
+        alignSelf: "center",
+        width: 44,
+        height: 44,
+        marginTop: 4,
+        borderRadius: 22,
+        backgroundColor: "#20242b",
         justifyContent: "center",
         alignItems: "center",
     },
@@ -92,8 +76,8 @@ const styles = StyleSheet.create({
     },
     boardArea: {
         flex: 1,
-        margin: 6,
-        borderRadius: 10,
+        borderRadius: 14,
+        backgroundColor: "#1a1a1a",
         overflow: "hidden",
     },
     playerModalButton: {

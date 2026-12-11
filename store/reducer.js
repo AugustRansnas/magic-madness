@@ -4,6 +4,8 @@ import * as core from "./core";
 export default function reducer(state, action) {
     const {type, data} = action
     switch (type) {
+        case actions.SET_STARTING_LIFE: return core.setStartingLife(state, data);
+        case "CONFIGURE_SEAT": return core.configureSeat(state, data);
         case actions.SET_NUMBER_OF_PLAYERS:
             return core.setNumberOfPlayers(state, data);
         case actions.ADD_DAMAGE:

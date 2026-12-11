@@ -1,12 +1,8 @@
-import {Dimensions, PixelRatio} from "react-native";
+import {Dimensions} from "react-native";
 import {rgbaThemes} from "../constants/themes";
 
 const windowWidth = Dimensions.get('window').width;
 const windowHeight = Dimensions.get('window').height;
-
-const ratio = PixelRatio.get();
-const pixelWidth = windowWidth * ratio;
-const pixelHeight = windowHeight * ratio;
 
 const playerThemes = [
     rgbaThemes.MOUNTAIN,
@@ -21,11 +17,7 @@ export function getWindow() {
     return {windowWidth, windowHeight};
 }
 
-export function getPixelWindow() {
-    return {pixelWidth, pixelHeight}
-}
-
-function getDefaultTheme(id) {
+export function getDefaultTheme(id) {
     switch (id) {
         case 1:
             return rgbaThemes.MOUNTAIN;
@@ -46,6 +38,7 @@ function createPlayer(id) {
     return {
         id,
         life: 40,
+        partner: false,
         commanderDamage: {
 
         },
@@ -60,19 +53,20 @@ export function createInitialState() {
             createPlayer(2)
         ],
         settings: {
-            backgroundAnimationEnabled: true
+            startingLife: 40,
+            backgroundAnimationEnabled: false
         }
     }
 }
 
-export function setNumberOfPlayers(state, numOfPlayers) {
-    return {
-        ...state,
-        players: Array.from({length: numOfPlayers}, (_, i) => i + 1)
-            .map((id) => (
-                createPlayer(id)
-            ))
+export function setNumberOfPlayers(state, count) {
+    if (!Number.isInteger(count) || count < 2 || count > 6 || count === state.players.length) return state;
+
+    const players = state.players.slice(0, count);
+    while (players.length < count) {
+        players.push(createPlayer(players.length + 1));
     }
+    return resetLife({...state, players});
 }
 
 export function getNumberOfPlayers(state) {
@@ -121,48 +115,35 @@ function getCommanderDamageForId(player, commanderId) {
     return commanderDamage ? commanderDamage : 0;
 }
 
-function doCommanderDamage(player, commanderId) {
-    const commanderDamage = getCommanderDamageForId(player, commanderId);
-    if (commanderDamage < 21) {
-        return {
-            life: player.life - 1,
-            commanderDamage: {
-                ...player.commanderDamage,
-                [commanderId]: commanderDamage + 1
-            }
-        }
-    }
-    return {}
+export function getAdjustedCommanderDamage(damage, delta) {
+    return Math.max(0, Math.min(21, damage + delta));
 }
 
-function removeCommanderDamage(player, commanderId) {
-    const commanderDamage = getCommanderDamageForId(player, commanderId);
-    if (commanderDamage > 0) {
-        return {
-            life: player.life + 1,
-            commanderDamage: {
-                ...player.commanderDamage,
-                [commanderId]: commanderDamage - 1
-            }
-        }
-    }
-    return {};
+function adjustCommander(state, {player, commanderId}, delta) {
+    const recipient = state.players.find(p => p.id === player.id);
+    const previous = getCommanderDamageForId(recipient, commanderId);
+    const next = getAdjustedCommanderDamage(previous, delta);
+    if (previous === next) return state;
+    return updatePlayer(state, recipient, {
+        life: recipient.life - (next - previous),
+        commanderDamage: {...recipient.commanderDamage, [commanderId]: next}
+    });
 }
 
 export function addDamage(state, {player, dmgValue}) {
-    return updatePlayer(state, player, doDamage({player, dmgValue}));
+    return updatePlayer(state, player, doDamage({player: state.players.find(p => p.id === player.id), dmgValue}));
 }
 
 export function subtractDamage(state, {player, dmgValue}) {
-    return updatePlayer(state, player, healLife({player, dmgValue}));
+    return updatePlayer(state, player, healLife({player: state.players.find(p => p.id === player.id), dmgValue}));
 }
 
-export function addCommanderDmg(state, {player, commanderId}) {
-    return updatePlayer(state, player, doCommanderDamage(player, commanderId))
+export function addCommanderDmg(state, {player, commanderId, amount = 1}) {
+    return adjustCommander(state, {player, commanderId}, amount)
 }
 
-export function subtractCommanderDmg(state, {player, commanderId}) {
-    return updatePlayer(state, player, removeCommanderDamage(player, commanderId))
+export function subtractCommanderDmg(state, {player, commanderId, amount = 1}) {
+    return adjustCommander(state, {player, commanderId}, -amount)
 }
 
 export function getCommanderDamage(state, playerId) {
@@ -187,7 +168,7 @@ export function resetLife(state) {
     return {
         ...state,
         players: state.players.map((player) => (
-            {...player, life: 40, commanderDamage: {}}
+            {...player, life: state.settings.startingLife, partner: false, commanderDamage: {}}
         ))
     }
 }
@@ -252,4 +233,18 @@ export function toggleBackgroundAnimation(state) {
             backgroundAnimationEnabled: !state.settings.backgroundAnimationEnabled
         }
     }
+}
+
+export function configureSeat(state, {id, theme, partner}) {
+    const player = state.players.find(p => p.id === id);
+    if (!player) return state;
+    if (theme && playerThemes.includes(theme)) return updatePlayer(state, player, {theme});
+    if (typeof partner !== 'boolean') return state;
+    if (!partner && state.players.some(p => p.commanderDamage[id + ':2'] > 0)) return state;
+    return updatePlayer(state, player, {partner});
+}
+
+export function setStartingLife(state, life) {
+    if (!Number.isSafeInteger(life) || life <= 0) return state;
+    return resetLife({...state, settings: {...state.settings, startingLife: life}});
 }

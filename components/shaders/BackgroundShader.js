@@ -130,13 +130,18 @@ const TheShader = shaderMaterial(
 
 extend({TheShader});
 
+const animationStart = performance.now();
+
 function Mesh({numPlayers, deadFlags}) {
     const mesh = useRef();
-    useFrame(({clock}) => {
-        mesh.current.material.uniforms.uTime.value = clock.getElapsedTime();
+    useFrame(() => {
+        if (mesh.current) {
+            mesh.current.material.uniforms.uTime.value = (performance.now() - animationStart) / 1000;
+        }
     });
-    const {size} = useThree();
-    const {pixelWidth, pixelHeight} = core.getPixelWindow();
+    const {size, viewport} = useThree();
+    const pixelWidth = size.width * viewport.dpr;
+    const pixelHeight = size.height * viewport.dpr;
 
     return (
         <mesh ref={mesh}>
@@ -157,7 +162,7 @@ export default function BackgroundShader() {
     const deadFlags = core.getDeadPlayerFlags(state);
 
     return (
-        <View style={styles.container}>
+        <View pointerEvents="none" style={styles.container}>
             <Canvas>
                 <Suspense fallback={null}>
                     {animationEnabled && <Mesh numPlayers={numPlayers} deadFlags={deadFlags}/>}
@@ -171,7 +176,6 @@ const styles = StyleSheet.create({
     container: {
         position: "absolute",
         width: "100%",
-        height: "100%",
-        zIndex: -1
+        height: "100%"
     }
 });
