@@ -22,7 +22,7 @@ export function decodeGame(text) {
     if (!valid) return null;
     return {
         ...record,
-        players: players.map(p => ({...p, theme: getDefaultTheme(p.id)})),
+        players: players.map(p => ({...p, theme: getDefaultTheme(p.id, players.length)})),
     };
 }
 

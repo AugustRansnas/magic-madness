@@ -1,19 +1,22 @@
-import React from "react";
+import React, {useEffect} from "react";
 import {Animated, StyleSheet, View} from "react-native";
 import Menu from "./menu/Menu";
 import Player from "./player/Player";
+import {preloadSpectralSkull} from "./player/SpectralSkull";
 import BackgroundShader from "./shaders/BackgroundShader";
 import {useStore} from "../store/store";
+import {usePremium} from "../store/premium/PremiumProvider";
 import * as core from "../store/core";
 
 import {getRowHeight} from "../constants/boardLayout";
 
-function PlayerRow({row, numPlayers}) {
+function PlayerRow({row, numPlayers, seatHighlight}) {
     const weight = parseFloat(getRowHeight(numPlayers, row.type));
     return (
         <View style={[styles.playerRow, {flexGrow: weight}]}>
             {row.players.map((player) =>
-                <Player key={player.id} player={player}/>
+                <Player key={player.id} player={player}
+                    startHighlight={seatHighlight?.seatId === player.id ? seatHighlight : null}/>
             )}
         </View>
     );
@@ -21,23 +24,32 @@ function PlayerRow({row, numPlayers}) {
 
 export default function MainBoard() {
     const {state} = useStore();
+    const {animated} = usePremium();
+
+    useEffect(() => {
+        if (animated) {
+            // Warm the assets before the first elimination. Images can still load on demand.
+            preloadSpectralSkull().catch(() => {});
+        }
+    }, [animated]);
+
     const rows = core.getPlayerRows(state);
     const numPlayers = core.getNumberOfPlayers(state);
     const split = numPlayers >= 5 ? 2 : 1;
-    const renderRows = group => group.map(row => (
-        <PlayerRow key={row.players[0].id} row={row} numPlayers={numPlayers}/>
+    const renderRows = (group, seatHighlight) => group.map(row => (
+        <PlayerRow key={row.players[0].id} row={row} numPlayers={numPlayers} seatHighlight={seatHighlight}/>
     ));
 
     return (
         <>
-            {core.isBackgroundAnimationEnabled(state) && <BackgroundShader/>}
-            <Menu>{(strip, upperWeight, lowerWeight) => <>
+            {animated && <BackgroundShader/>}
+            <Menu>{(strip, upperWeight, lowerWeight, seatHighlight) => <>
                 <Animated.View style={[styles.rowGroup, {flexGrow: upperWeight}]}>
-                    {renderRows(rows.slice(0, split))}
+                    {renderRows(rows.slice(0, split), seatHighlight)}
                 </Animated.View>
                 {strip}
                 <Animated.View style={[styles.rowGroup, {flexGrow: lowerWeight}]}>
-                    {renderRows(rows.slice(split))}
+                    {renderRows(rows.slice(split), seatHighlight)}
                 </Animated.View>
             </>}</Menu>
         </>

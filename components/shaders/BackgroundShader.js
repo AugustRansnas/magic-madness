@@ -1,40 +1,31 @@
-import {Vector3} from "three";
-import React, {Suspense, useRef} from "react";
-import {Canvas, extend, useFrame, useThree} from "@react-three/fiber/native";
-import {shaderMaterial} from "@react-three/drei/native";
+import {Vector3, WebGLRenderer} from "three";
+import React, {useMemo, useRef} from "react";
 import {StyleSheet, View} from "react-native";
+import {Canvas, useFrame} from "@react-three/fiber/native";
+import {getSeatColorIndex, premiumSeatColors} from "../../constants/themes";
 import * as core from "../../store/core";
 import {useStore} from "../../store/store";
 import {deadSkullEffectGLSL} from "./deadSkullEffect.glsl.js";
 
-const TheShader = shaderMaterial(
-    // Uniforms
-    {
-        uTime: 0.,
-        uResolution: new Vector3(),
-        uNumPlayers: 2, // Default to 2 players
-        uDeadFlags: [0, 0, 0, 0, 0, 0],
-        uColors: [
-            new Vector3(0.83, 0.13, 0.16),  // 0 Mountain (red)
-            new Vector3(0.05, 0.41, 0.67),  // 1: Island (blue)
-            new Vector3(0.08, 0.04, 0.00),  // 2: Swamp (black)
-            new Vector3(0.00, 0.45, 0.24),  // 3: Forest (green)
-            new Vector3(0.97, 0.91, 0.73),  // 4: Plains (white)
-            new Vector3(0.51, 0.23, 0.49)   // 5: Purple
-        ]
-    },
-    // Vertex Shader
-    `
+const colors = premiumSeatColors.map(color => {
+    const rgb = Number.parseInt(color.slice(1), 16);
+    return new Vector3((rgb >> 16) / 255, ((rgb >> 8) & 0xff) / 255, (rgb & 0xff) / 255);
+});
+
+const vertexShader = `
+    varying vec2 vBoardUv;
     void main() {
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vBoardUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
     }
-  `,
-    // Fragment Shader
-    `
+`;
+
+const fragmentShader = `
     #define TAU 6.28318530718
     #define TILING_FACTOR 1.0
     #define MAX_ITER 5
 
+    varying vec2 vBoardUv;
     uniform vec3 uResolution;
     uniform float uTime;
     uniform int uNumPlayers;
@@ -61,10 +52,6 @@ const TheShader = shaderMaterial(
     
     vec3 getSegmentColor(vec2 uv) {
         vec3 color = vec3(0.0);
-        vec3 blue = uColors[0];
-        vec3 red = uColors[1];
-        vec3 green = uColors[2];
-        vec3 black = uColors[3];
         float verticalMixFactor = smoothstep(0.40, 0.60, uv.y);
         float horizontalMixFactor = smoothstep(0.40, 0.60, uv.x);
 
@@ -88,9 +75,9 @@ const TheShader = shaderMaterial(
             color = mix(color, topMix, row1);
         } else if (uNumPlayers == 6) {
             // 6p: top full (P1) | pair (P2,P3) | pair (P4,P5) | bottom full (P6)
-            float row1 = smoothstep(0.72, 0.82, uv.y);
+            float row1 = smoothstep(0.75, 0.85, uv.y);
             float row2 = smoothstep(0.45, 0.55, uv.y);
-            float row3 = smoothstep(0.18, 0.28, uv.y);
+            float row3 = smoothstep(0.15, 0.25, uv.y);
             vec3 pair1 = mix(uColors[1], uColors[2], horizontalMixFactor);
             vec3 pair2 = mix(uColors[3], uColors[4], horizontalMixFactor);
             color = mix(uColors[5], pair2, row3);
@@ -103,7 +90,7 @@ const TheShader = shaderMaterial(
     
     void main() {
         float time = uTime * 0.1 + 23.0;
-        vec2 uv = gl_FragCoord.xy / uResolution.xy;
+        vec2 uv = vBoardUv;
         vec2 uv_square = vec2(uv.x * uResolution.x / uResolution.y, uv.y);
         float dist_center = pow(2.0 * length(uv - 0.5), 2.0);
         float foaminess = smoothstep(0.4, 4.8, dist_center);
@@ -121,61 +108,72 @@ const TheShader = shaderMaterial(
         vec3 segmentColor = getSegmentColor(uv);
         color = mix(segmentColor, color, 0.5);
 
-        color = applyDeadSkullEffect(color, uv, uTime);
+        color = applyDeadSeatVignette(color, uv);
         
         gl_FragColor = vec4(color, 1.0);
     }
-  `
-);
-
-extend({TheShader});
+`;
 
 const animationStart = performance.now();
 
-function Mesh({numPlayers, deadFlags}) {
-    const mesh = useRef();
-    useFrame(() => {
-        if (mesh.current) {
-            mesh.current.material.uniforms.uTime.value = (performance.now() - animationStart) / 1000;
-        }
+function createUniforms() {
+    return {
+        uTime: {value: 0},
+        uResolution: {value: new Vector3(1, 1, 0)},
+        uNumPlayers: {value: 2},
+        uDeadFlags: {value: [0, 0, 0, 0, 0, 0]},
+        uColors: {value: colors},
+    };
+}
+
+function updateUniforms(uniforms, numPlayers, deadFlags, width, height) {
+    uniforms.uTime.value = (performance.now() - animationStart) / 1000;
+    uniforms.uNumPlayers.value = numPlayers;
+    uniforms.uDeadFlags.value = deadFlags;
+    uniforms.uResolution.value.set(Math.max(width, 1), Math.max(height, 1), 0);
+}
+
+function createRenderer(options) {
+    const renderer = new WebGLRenderer(options);
+    if (!renderer.getContext().getSupportedExtensions()?.includes("WEBGL_lose_context")) {
+        renderer.forceContextLoss = undefined;
+    }
+    return renderer;
+}
+
+function BoardSurface({numPlayers, deadFlags}) {
+    const materialRef = useRef(null);
+    const uniforms = useMemo(createUniforms, []);
+    const seatColors = useMemo(
+        () => colors.map((_, index) => colors[getSeatColorIndex(index + 1, numPlayers)]),
+        [numPlayers],
+    );
+
+    useFrame(({size, viewport}) => {
+        const material = materialRef.current;
+        if (!material) return;
+
+        material.uniforms.uColors.value = seatColors;
+        updateUniforms(material.uniforms, numPlayers, deadFlags, size.width * viewport.dpr, size.height * viewport.dpr);
     });
-    const {size, viewport} = useThree();
-    const pixelWidth = size.width * viewport.dpr;
-    const pixelHeight = size.height * viewport.dpr;
 
     return (
-        <mesh ref={mesh}>
-            <planeGeometry args={[size.width, size.height]}/>
-            <theShader
-                uResolution={[pixelWidth, pixelHeight, 0]}
-                uNumPlayers={numPlayers}
-                uDeadFlags={deadFlags}
-            />
+        <mesh frustumCulled={false}>
+            <planeGeometry args={[2, 2]}/>
+            <shaderMaterial ref={materialRef} uniforms={uniforms} vertexShader={vertexShader}
+                fragmentShader={fragmentShader} depthTest={false} depthWrite={false}/>
         </mesh>
     );
 }
 
 export default function BackgroundShader() {
     const {state} = useStore();
-    const animationEnabled = core.isBackgroundAnimationEnabled(state);
-    const numPlayers = core.getNumberOfPlayers(state);
-    const deadFlags = core.getDeadPlayerFlags(state);
 
     return (
-        <View pointerEvents="none" style={styles.container}>
-            <Canvas>
-                <Suspense fallback={null}>
-                    {animationEnabled && <Mesh numPlayers={numPlayers} deadFlags={deadFlags}/>}
-                </Suspense>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Canvas gl={createRenderer}>
+                <BoardSurface numPlayers={core.getNumberOfPlayers(state)} deadFlags={core.getDeadPlayerFlags(state)}/>
             </Canvas>
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    container: {
-        position: "absolute",
-        width: "100%",
-        height: "100%"
-    }
-});

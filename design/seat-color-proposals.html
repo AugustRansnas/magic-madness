@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seat colors · Magic Madness</title>
+<style>
+@font-face {
+    font-family: Exo;
+    src: url("../node_modules/@expo-google-fonts/exo/400Regular/Exo_400Regular.ttf") format("truetype");
+    font-display: swap;
+}
+:root {
+    color-scheme: light;
+    --page: #efede7;
+    --ink: #242927;
+    --muted: #525a54;
+    --line: #b7bab1;
+    --accent: #233e3e;
+    font: 16px/1.5 "Avenir Next", Avenir, "Trebuchet MS", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--page);
+}
+main { width: min(1120px, calc(100% - 56px)); margin: 0 auto; padding: 46px 0 64px; }
+header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 18px 34px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+}
+h1, h2 { font-family: Baskerville, "Palatino Linotype", Georgia, serif; font-weight: normal; }
+h1 { margin: 0; font-size: clamp(3rem, 7vw, 5.1rem); line-height: .96; letter-spacing: -.045em; }
+.subtitle { margin: 12px 0 0; color: var(--muted); font-size: .99rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 5px; color: var(--muted); font-size: .8rem; }
+.choices { display: flex; border: 1px solid var(--line); border-radius: 5px; padding: 3px; gap: 2px; }
+.choices label { position: relative; cursor: pointer; }
+.choices input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.choices span {
+    display: block;
+    text-align: center;
+    min-width: 31px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: .86rem;
+    line-height: 1.4;
+    user-select: none;
+}
+.choices :checked + span { background: var(--accent); color: #f7f8f5; font-weight: 600; }
+.choices :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.choices label:hover :not(:checked) + span { background: #e0e1d8; }
+.palette-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 24px;
+}
+.palette {
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    min-width: 0;
+}
+h2 { font-size: clamp(1.43rem, 2.45vw, 2rem); line-height: 1; margin: 1px 0 4px; }
+.description { margin: 5px 0 13px; color: var(--muted); font-size: .84rem; line-height: 1.35; }
+.board {
+    position: relative;
+    margin: 0 0 10px;
+    width: 100%;
+    aspect-ratio: 393 / 852;
+    overflow: hidden;
+    border: 1px solid #333a3c;
+    border-radius: 12px;
+    background: #12171b;
+    container-type: inline-size;
+}
+.board canvas, .tiles { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tiles { display: flex; flex-direction: column; }
+.row { display: flex; }
+.seat {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #11181b85;
+    background: var(--seat);
+    color: #fff;
+}
+.board.premium .seat { background: transparent; }
+.seat.dark-ink { color: #141d23; }
+.seat.dark-ink .total, .seat.dark-ink .adjust { text-shadow: 0 1px 5px #fff9; }
+.total, .adjust {
+    position: absolute;
+    display: block;
+    transform: translate(-50%, -50%) rotate(var(--turn));
+    line-height: 1;
+    text-shadow: 0 2px 6px #000b;
+}
+.total { left: 50%; top: 50%; font: 400 14cqw/1 Exo, "Avenir Next", sans-serif; font-variant-numeric: tabular-nums; }
+.adjust { left: var(--x); top: var(--y); font-size: 5cqw; opacity: .8; }
+.dial {
+    position: absolute;
+    z-index: 1;
+    top: var(--dial-y);
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 23%;
+    aspect-ratio: 1;
+    background: url("../assets/arcane-lens.png") center / contain no-repeat;
+}
+.swatches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 9px;
+    margin: 0;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+}
+.swatch { display: flex; align-items: center; gap: 6px; }
+.sample {
+    width: 14px;
+    height: 19px;
+    flex: 0 0 auto;
+    border-radius: 2px;
+    background: var(--color);
+    border: 1px solid #0003;
+}
+.swatch-name { display: block; color: var(--muted); font-size: .67rem; line-height: 1.2; }
+.hex { color: var(--ink); font: .72rem/1.2 "SF Mono", Consolas, monospace; }
+.note { margin: 15px 0 0; color: var(--muted); font-size: .84rem; }
+@media (max-width: 910px) {
+    header { grid-template-columns: 1fr; }
+}
+@media (max-width: 780px) {
+    .palette-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 465px) {
+    main { padding-top: 29px; width: calc(100% - 28px); }
+    .palette-grid { gap: 24px 12px; }
+    .swatches { gap: 7px 3px; }
+    .swatch { gap: 3px; }
+    .sample { width: 9px; }
+    .hex { font-size: .6rem; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+    <div>
+        <h1>Seat colors</h1>
+        <p class="subtitle">Compare brighter seat colors against Tempered in Free and Premium.</p>
+    </div>
+    <div class="controls">
+        <fieldset>
+            <legend>Seats</legend>
+            <div class="choices">
+                <label><input type="radio" name="seats" value="2"><span>2</span></label>
+                <label><input type="radio" name="seats" value="3"><span>3</span></label>
+                <label><input type="radio" name="seats" value="4"><span>4</span></label>
+                <label><input type="radio" name="seats" value="5"><span>5</span></label>
+                <label><input type="radio" name="seats" value="6" checked><span>6</span></label>
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>Preview mode</legend>
+            <div class="choices">
+                <label><input type="radio" name="mode" value="free" checked><span>Free</span></label>
+                <label><input type="radio" name="mode" value="premium"><span>Premium</span></label>
+            </div>
+        </fieldset>
+    </div>
+</header>
+<section class="palette-grid" aria-label="Palette comparisons" id="palettes"></section>
+<p class="note" id="preview-note">Free shows the flat seat colors. The samples show all six colors in each palette.</p>
+</main>
+<script>
+const palettes = [
+    {
+        name: "Tempered",
+        description: "Slate black, cooler silver and softer gold.",
+        free: ["#8B343D", "#284F77", "#2F3138", "#286148", "#BAC8D1", "#876126"],
+        premium: ["#BC424B", "#3975AA", "#363D48", "#388460", "#C9DAE6", "#BB904B"],
+    },
+    {
+        name: "Enamel",
+        description: "Current app palette. Clear crimson, electric blue and emerald with bright gold.",
+        free: ["#A62A36", "#1C54A1", "#25242C", "#126949", "#CDDEE3", "#956313"],
+        premium: ["#F03A48", "#347FF0", "#292535", "#1BB977", "#E4F4FA", "#FFC052"],
+    },
+    {
+        name: "Burnished",
+        description: "Vermilion and leaf green warm up the board. Cobalt and neutral silver set them off.",
+        free: ["#A33E2E", "#294D91", "#2D2929", "#35672D", "#D2DBDC", "#955612"],
+        premium: ["#E75C3D", "#497AD7", "#372E30", "#64A540", "#E7EEEE", "#F0AB3C"],
+    },
+    {
+        name: "Polished Metal",
+        description: "Tempered’s four core colors with brighter silver and a more saturated gold.",
+        free: ["#8B343D", "#284F77", "#2F3138", "#286148", "#DCE7EB", "#976211"],
+        premium: ["#BC424B", "#3975AA", "#363D48", "#388460", "#ECF5F9", "#FFB72E"],
+    },
+    {
+        name: "Silver & Gold",
+        description: "Previous app palette, with brighter silver and antique gold.",
+        free: ["#8C252C", "#164B72", "#29232B", "#18593C", "#CBD5D8", "#90651C"],
+        premium: ["#D42129", "#0D69AB", "#140A00", "#00733D", "#D7EBF0", "#D8A33D"],
+        premiumRgb: [0.83, 0.13, 0.16, 0.05, 0.41, 0.67, 0.08, 0.04, 0, 0, 0.45, 0.24,
+            ...hexToRgb("#D7EBF0"), ...hexToRgb("#D8A33D")],
+    },
+    {
+        name: "Jewel",
+        description: "Ruby, sapphire and jade, with icy silver and a darker amber gold.",
+        free: ["#922F4E", "#244D89", "#292331", "#16614F", "#C9D7DD", "#885617"],
+        premium: ["#D83961", "#2F68CA", "#2C213C", "#139779", "#DEEEF5", "#E0A449"],
+    },
+    {
+        name: "Mineral",
+        description: "Oxide red, deep sea blue and moss green. Pewter and aged bronze finish the board.",
+        free: ["#8B433C", "#32596E", "#323238", "#3B5D46", "#C1C9C9", "#775C41"],
+        premium: ["#B75A50", "#478197", "#3C3840", "#588269", "#D6DFDD", "#B88E60"],
+    },
+];
+
+const colorNames = ["Red", "Blue", "Black", "Green", "Silver", "Gold"];
+const layouts = {
+    2: {rows: [[0], [1]], heights: [50, 50], rotations: [180, 0]},
+    3: {rows: [[0, 2], [1]], heights: [50, 50], rotations: [90, -90, 0]},
+    4: {rows: [[4, 2], [0, 1]], heights: [50, 50], rotations: [90, -90, 90, -90]},
+    5: {rows: [[4, 2], [0, 1], [3]], heights: [35, 35, 30], rotations: [90, -90, 90, -90, 0]},
+    6: {rows: [[5], [4, 2], [0, 1], [3]], heights: [20, 30, 30, 20], rotations: [180, 90, -90, 90, -90, 0]},
+};
+
+const vertexSource = `#version 300 es
+out vec2 vBoardUv;
+void main() {
+    vBoardUv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+    gl_Position = vec4(vBoardUv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const fragmentSource = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 fragColor;
+
+    #define TAU 6.28318530718
+    #define TILING_FACTOR 1.0
+    #define MAX_ITER 5
+
+    in vec2 vBoardUv;
+    uniform vec3 uResolution;
+    uniform float uTime;
+    uniform int uNumPlayers;
+    uniform vec3 uColors[6];
+
+    float waterHighlight(vec2 p, float time, float foaminess) {
+        vec2 i = vec2(p);
+        float c = 0.0;
+        float foaminess_factor = mix(1.0, 6.0, foaminess);
+        float inten = .005 * foaminess_factor;
+
+        for (int n = 0; n < MAX_ITER; n++) {
+            float t = time * (1.0 - (3.5 / float(n+1)));
+            i = p + vec2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
+            c += 1.0 / length(vec2(p.x / (sin(i.x+t)), p.y / (cos(i.y+t))));
+        }
+        c = 0.2 + c / (inten * float(MAX_ITER));
+        c = 1.17 - pow(c, 1.4);
+        c = pow(abs(c), 8.0);
+        return c / sqrt(foaminess_factor);
+    }
+    
+    vec3 getSegmentColor(vec2 uv) {
+        vec3 color = vec3(0.0);
+        float verticalMixFactor = smoothstep(0.40, 0.60, uv.y);
+        float horizontalMixFactor = smoothstep(0.40, 0.60, uv.x);
+
+        if (uNumPlayers == 2) {
+            color = mix(uColors[1], uColors[0], verticalMixFactor);
+        } else if (uNumPlayers == 3) {
+            vec3 bottom = uColors[2];
+            vec3 topMix = mix(uColors[0], uColors[1], horizontalMixFactor);
+            color = mix(bottom, topMix, verticalMixFactor);
+        } else if (uNumPlayers == 4) {
+            vec3 bottomMix = mix(uColors[2], uColors[3], horizontalMixFactor);
+            vec3 topMix = mix(uColors[0], uColors[1], horizontalMixFactor);
+            color = mix(bottomMix, topMix, verticalMixFactor);
+        } else if (uNumPlayers == 5) {
+            float row1 = smoothstep(0.60, 0.70, uv.y);
+            float row2 = smoothstep(0.25, 0.35, uv.y);
+            vec3 topMix = mix(uColors[0], uColors[1], horizontalMixFactor);
+            vec3 midMix = mix(uColors[2], uColors[3], horizontalMixFactor);
+            color = mix(uColors[4], midMix, row2);
+            color = mix(color, topMix, row1);
+        } else if (uNumPlayers == 6) {
+            float row1 = smoothstep(0.75, 0.85, uv.y);
+            float row2 = smoothstep(0.45, 0.55, uv.y);
+            float row3 = smoothstep(0.15, 0.25, uv.y);
+            vec3 pair1 = mix(uColors[1], uColors[2], horizontalMixFactor);
+            vec3 pair2 = mix(uColors[3], uColors[4], horizontalMixFactor);
+            color = mix(uColors[5], pair2, row3);
+            color = mix(color, pair1, row2);
+            color = mix(color, uColors[0], row1);
+        }
+
+        return color;
+    }
+    
+    void main() {
+        float time = uTime * 0.1 + 23.0;
+        vec2 uv = vBoardUv;
+        vec2 uv_square = vec2(uv.x * uResolution.x / uResolution.y, uv.y);
+        float dist_center = pow(2.0 * length(uv - 0.5), 2.0);
+        float foaminess = smoothstep(0.4, 4.8, dist_center);
+        
+        vec2 p = mod(uv_square * TAU * TILING_FACTOR, TAU) - 250.0;
+        float c = waterHighlight(p, time, foaminess);
+    
+        vec3 color = vec3(c);
+
+        vec3 segmentColor = getSegmentColor(uv);
+        color = mix(segmentColor, color, 0.5);
+
+        
+        fragColor = vec4(color, 1.0);
+    }`;
+
+function buildShader(gl, type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    return shader;
+}
+
+function createShaderPreview(canvas) {
+    const gl = canvas.getContext("webgl2", {antialias: false, preserveDrawingBuffer: true});
+    if (!gl) return null;
+    const program = gl.createProgram();
+    const vertex = buildShader(gl, gl.VERTEX_SHADER, vertexSource);
+    const fragment = buildShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.bindVertexArray(gl.createVertexArray());
+    const resolution = gl.getUniformLocation(program, "uResolution");
+    const count = gl.getUniformLocation(program, "uNumPlayers");
+    const colors = gl.getUniformLocation(program, "uColors[0]");
+    gl.uniform1f(gl.getUniformLocation(program, "uTime"), 7);
+    return (seats, values) => {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform3f(resolution, canvas.width, canvas.height, 0);
+        gl.uniform1i(count, seats);
+        gl.uniform3fv(colors, values);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+}
+
+function hexToRgb(hex) {
+    const value = Number.parseInt(hex.slice(1), 16);
+    return [value >> 16, (value >> 8) & 255, value & 255].map(channel => channel / 255);
+}
+
+function makeSeat(hex, rotation, treatment) {
+    const tile = document.createElement("div");
+    tile.className = "seat";
+    if (treatment) tile.classList.add(treatment);
+    tile.style.setProperty("--seat", hex);
+    tile.style.setProperty("--turn", rotation + "deg");
+    const angle = rotation * Math.PI / 180;
+    const total = document.createElement("span");
+    total.className = "total";
+    total.textContent = "40";
+    tile.append(total);
+    for (const [symbol, side] of [["−", -1], ["+", 1]]) {
+        const control = document.createElement("span");
+        control.className = "adjust";
+        control.textContent = symbol;
+        control.style.setProperty("--x", 50 + side * 25 * Math.cos(angle) + "%");
+        control.style.setProperty("--y", 50 + side * 25 * Math.sin(angle) + "%");
+        tile.append(control);
+    }
+    return tile;
+}
+
+const grid = document.getElementById("palettes");
+const cards = palettes.map(palette => {
+    const card = document.createElement("article");
+    card.className = "palette";
+    const title = document.createElement("h2");
+    title.textContent = palette.name;
+    const description = document.createElement("p");
+    description.className = "description";
+    description.textContent = palette.description;
+    const board = document.createElement("div");
+    board.className = "board";
+    board.setAttribute("role", "img");
+    const canvas = document.createElement("canvas");
+    canvas.width = 288;
+    canvas.height = 624;
+    canvas.hidden = true;
+    const tiles = document.createElement("div");
+    tiles.className = "tiles";
+    const dial = document.createElement("div");
+    dial.className = "dial";
+    board.append(canvas, tiles, dial);
+    const swatches = document.createElement("ul");
+    swatches.className = "swatches";
+    card.append(title, description, board, swatches);
+    grid.append(card);
+    return {board, canvas, tiles, swatches, palette, renderShader: undefined};
+});
+
+function render() {
+    const seats = Number(document.querySelector('input[name="seats"]:checked').value);
+    const isPremium = document.querySelector('input[name="mode"]:checked').value === "premium";
+    const layout = layouts[seats];
+    let anyFallback = false;
+
+    for (const card of cards) {
+        const {board, canvas, tiles, swatches, palette} = card;
+        const modeColors = isPremium ? palette.premium : palette.free;
+        const rawColors = palette.premiumRgb ?? palette.premium.flatMap(hexToRgb);
+        const rowColors = layout.rows.flat();
+        board.setAttribute("aria-label", palette.name + " " + seats + "-seat board, " +
+            layout.rows.map(row => row.map(index => colorNames[index]).join(" and ")).join(", then "));
+        board.style.setProperty("--dial-y", seats === 5 ? "70%" : "50%");
+        if (isPremium && card.renderShader === undefined) {
+            try {
+                card.renderShader = createShaderPreview(canvas);
+            } catch (error) {
+                console.warn("Premium preview unavailable", error);
+                card.renderShader = null;
+            }
+        }
+        const shaderVisible = isPremium && Boolean(card.renderShader);
+        anyFallback ||= isPremium && !shaderVisible;
+        canvas.hidden = !shaderVisible;
+        board.classList.toggle("premium", shaderVisible);
+        if (shaderVisible) {
+            card.renderShader(seats, rowColors.flatMap(i => rawColors.slice(i * 3, i * 3 + 3)));
+        }
+
+        let position = 0;
+        tiles.replaceChildren(...layout.rows.map((indices, rowIndex) => {
+            const row = document.createElement("div");
+            row.className = "row";
+            row.style.height = layout.heights[rowIndex] + "%";
+            row.append(...indices.map(colorIndex => makeSeat(modeColors[colorIndex], layout.rotations[position++],
+                colorIndex === 4 ? "dark-ink" : undefined)));
+            return row;
+        }));
+
+        swatches.replaceChildren(...modeColors.map((hex, index) => {
+            const item = document.createElement("li");
+            item.className = "swatch";
+            item.title = colorNames[index] + " " + hex;
+            const sample = document.createElement("span");
+            sample.className = "sample";
+            sample.style.setProperty("--color", hex);
+            sample.setAttribute("aria-hidden", "true");
+            const details = document.createElement("span");
+            const name = document.createElement("span");
+            name.className = "swatch-name";
+            name.textContent = colorNames[index];
+            const code = document.createElement("span");
+            code.className = "hex";
+            code.textContent = hex;
+            details.append(name, code);
+            item.append(sample, details);
+            return item;
+        }));
+    }
+    document.getElementById("preview-note").textContent = isPremium
+        ? anyFallback
+            ? "WebGL 2 is unavailable for one or more boards. Those boards show the Premium base colors."
+            : "Premium uses the same still frame of the app’s water shader for every palette. Swatches show its base colors."
+        : "Free shows the flat seat colors. The samples show all six colors in each palette.";
+}
+
+document.querySelectorAll(".controls input").forEach(input => input.addEventListener("change", render));
+render();
+</script>
+</body>
+</html>

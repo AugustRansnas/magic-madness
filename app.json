@@ -16,6 +16,7 @@
       "bundleIdentifier": "com.augustransnas.magic-madness"
     },
     "android": {
+      "package": "com.augustransnas.magicmadness",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -32,12 +33,14 @@
     "owner": "augustransnas",
     "plugins": [
       "expo-font",
+      "expo-iap",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
-          "image": "./assets/splash-test.png",
-          "imageWidth": 200
+          "backgroundColor": "#191c22",
+          "image": "./assets/launch-arcane-lens.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
         }
       ],
       "expo-status-bar"

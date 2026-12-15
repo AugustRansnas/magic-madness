@@ -9,7 +9,7 @@ import {
 import ExoText from "../../buildingblocks/ExoText";
 import CommanderDamage from "./CommanderDamage";
 
-export default function PlayerModal({player, playerHeight}) {
+export default function PlayerModal({player, playerHeight, lifeTotalOffset = 0}) {
     const [playerModalVisible, setPlayerModalVisible] = useState(false);
     const close = () => setPlayerModalVisible(false);
 
@@ -39,7 +39,7 @@ export default function PlayerModal({player, playerHeight}) {
                 accessibilityRole="button"
                 accessibilityLabel={"Commander damage for seat " + player.id}
                 accessibilityValue={{text: player.life + " life"}}
-                style={[styles.playerModalButton, {top: (playerHeight / 2) - 40}]}
+                style={[styles.playerModalButton, {top: Math.max(0, (playerHeight / 2) - 40 + lifeTotalOffset)}]}
                 onPress={() => setPlayerModalVisible(true)}
             />
         </>

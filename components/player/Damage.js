@@ -5,8 +5,9 @@ import useRecentAdjustment from "./useRecentAdjustment";
 import DamageTotal from "./DamageTotal";
 
 
-export default function Damage({addDmg, subtractDmg, showRecentDmg, hitPoints}) {
+export default function Damage({addDmg, subtractDmg, showRecentDmg, hitPoints, lifeTotalOffset = 0}) {
     const [recentDmg, recordAdjustment] = useRecentAdjustment();
+    const shiftedTotal = lifeTotalOffset !== 0;
 
     const onAddPress = (dmgValue) => {
         addDmg(dmgValue);
@@ -26,8 +27,9 @@ export default function Damage({addDmg, subtractDmg, showRecentDmg, hitPoints}) 
         <View style={styles.dmgContainer}>
             <DamageButton label="Subtract life" symbol="−" onAdjust={onSubPress} textStyle={styles.buttonText}/>
             <DamageButton label="Add life" symbol="+" onAdjust={onAddPress} textStyle={styles.buttonText}/>
-            <View pointerEvents="none" style={styles.lifeBox}>
-                <DamageTotal value={hitPoints} recent={showRecentDmg ? recentDmg : null} textStyle={styles.lifeText}/>
+            <View pointerEvents="none" style={[styles.lifeBox, shiftedTotal && {transform: [{translateY: lifeTotalOffset}]}]}>
+                <DamageTotal value={hitPoints} recent={showRecentDmg ? recentDmg : null}
+                    recentBeside={shiftedTotal} textStyle={shiftedTotal ? styles.outLifeText : styles.lifeText}/>
             </View>
         </View>
     );
@@ -48,6 +50,10 @@ const styles = StyleSheet.create({
     lifeText: {
         fontSize: 60,
         lineHeight: 64,
+    },
+    outLifeText: {
+        fontSize: 42,
+        lineHeight: 46,
     },
     buttonText: {
         fontSize: 32, opacity: 0.8

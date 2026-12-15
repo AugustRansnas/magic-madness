@@ -1,15 +1,18 @@
 import {Pressable, StyleSheet, View} from "react-native";
-import React, {useState} from "react";
+import React, {useContext, useState} from "react";
 import {useStore} from "../../../store/store";
+import {usePremium} from "../../../store/premium/PremiumProvider";
 import * as core from "../../../store/core";
 import actions from "../../../store/actions";
 import DamageButton from "../DamageButton";
 import DamageTotal from "../DamageTotal";
+import SpectralSkull from "../SpectralSkull";
 import useRecentAdjustment from "../useRecentAdjustment";
-import ExoText from "../../buildingblocks/ExoText";
+import ExoText, {ExoTextColor} from "../../buildingblocks/ExoText";
 import BackgroundShader from "../../shaders/BackgroundShader";
 
 import {calculateRotation, getRowHeight} from "../../../constants/boardLayout";
+import {rgbaThemes, silverSeatInk} from "../../../constants/themes";
 
 const controlDirection = {
     0: "row",
@@ -79,12 +82,16 @@ function CommanderCounter({seatId, currentPlayer, dispatch, rotation, partner, e
     );
 }
 
-function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onClose, shaderEnabled}) {
+function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onClose, shaderEnabled, showSkull}) {
     const [collapsed, setCollapsed] = useState(false);
+    const darkInk = useContext(ExoTextColor);
     const expanded = player.partner && !collapsed;
     const slotStyle = [styles.slot, shaderEnabled ? styles.shaderSlot : {backgroundColor: player.theme}];
     const partnerKey = player.id + ":2";
     const partnerDamage = currentPlayer.commanderDamage[partnerKey] || 0;
+    const skull = showSkull
+        ? <SpectralSkull style={{opacity: 0.48, transform: [{rotate: rotation + "deg"}]}}/>
+        : null;
 
     if (player.id === currentPlayer.id) {
         return (
@@ -96,7 +103,9 @@ function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onCl
             >
                 {({pressed}) => (
                     <>
-                        <View pointerEvents="none" style={[styles.dimOverlay, pressed && styles.pressedOverlay]}/>
+                        {skull}
+                        <View pointerEvents="none" style={[styles.dimOverlay, darkInk && styles.silverOverlay,
+                            pressed && (darkInk ? styles.silverPressedOverlay : styles.pressedOverlay)]}/>
                         <View pointerEvents="none" style={[styles.closeMark, {transform: [{rotate: rotation + "deg"}]}]}>
                             <ExoText style={styles.youText}>YOU</ExoText>
                             <ExoText style={styles.closeIcon}>×</ExoText>
@@ -120,6 +129,7 @@ function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onCl
 
     return (
         <View style={[slotStyle, {flexDirection: splitDirection[rotation]}]}>
+            {skull}
             <CommanderCounter {...counterProps} partnerDamage={partnerDamage}/>
             {expanded && <CommanderCounter {...counterProps} partner/>}
         </View>
@@ -131,8 +141,10 @@ export default function CommanderDamage({player, onClose}) {
     const currentPlayer = state.players.find(p => p.id === player.id);
     const rows = core.getPlayerRows(state);
     const numPlayers = core.getNumberOfPlayers(state);
-    const shaderEnabled = core.isBackgroundAnimationEnabled(state);
+    const {animated: shaderEnabled} = usePremium();
+    const deadFlags = core.getDeadPlayerFlags(state);
     const viewerRotation = calculateRotation(numPlayers, currentPlayer.id);
+    const titleTop = numPlayers === 5 ? getRowHeight(numPlayers, rows[0].type) : "50%";
 
     return (
         <View style={styles.container}>
@@ -140,19 +152,26 @@ export default function CommanderDamage({player, onClose}) {
             {rows.map((row, rowIndex) => (
                 <View key={rowIndex} style={[styles.row, {height: getRowHeight(numPlayers, row.type)}]}>
                     {row.players.map((p) => (
-                        <PlayerSlot
-                            key={p.id}
-                            allPlayers={state.players}
-                            player={p}
-                            currentPlayer={currentPlayer}
-                            dispatch={dispatch}
-                            rotation={viewerRotation}
-                            onClose={onClose}
-                            shaderEnabled={shaderEnabled}
-                        />
+                        <ExoTextColor.Provider key={p.id} value={!shaderEnabled && p.theme === rgbaThemes.PLAINS ? silverSeatInk : null}>
+                            <PlayerSlot
+                                allPlayers={state.players}
+                                player={p}
+                                currentPlayer={currentPlayer}
+                                dispatch={dispatch}
+                                rotation={viewerRotation}
+                                onClose={onClose}
+                                shaderEnabled={shaderEnabled}
+                                showSkull={shaderEnabled && Boolean(deadFlags[p.id - 1])}
+                            />
+                        </ExoTextColor.Provider>
                     ))}
                 </View>
             ))}
+            <View pointerEvents="none" style={[styles.titleAnchor, {top: titleTop}]}>
+                <View style={{transform: [{rotate: viewerRotation + "deg"}]}}>
+                    <ExoText style={styles.titleText}>Commander damage</ExoText>
+                </View>
+            </View>
         </View>
     );
 }
@@ -162,6 +181,16 @@ const styles = StyleSheet.create({
         flex: 1,
         width: "100%",
     },
+    titleAnchor: {
+        position: "absolute",
+        left: 0,
+        right: 0,
+        height: 24,
+        marginTop: -12,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    titleText: {fontSize: 11, lineHeight: 14},
     counterPanel: {flex: 1, alignSelf: "stretch", borderColor: "rgba(255,255,255,0.35)"},
     source: {minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center"},
     compactSource: {minHeight: 34},
@@ -182,6 +211,8 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(0,0,0,0.5)",
     },
     pressedOverlay: {backgroundColor: "rgba(0,0,0,0.3)"},
+    silverOverlay: {backgroundColor: "rgba(0,0,0,0.12)"},
+    silverPressedOverlay: {backgroundColor: "rgba(0,0,0,0.04)"},
     closeMark: {alignItems: "center", minWidth: 42},
     youText: {
         position: "absolute",

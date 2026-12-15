@@ -28,7 +28,7 @@ export default function DamageButton({label, symbol, onAdjust, textStyle}) {
         clearTimeout(followUp.current);
         impactAsync(ImpactFeedbackStyle.Heavy).catch(() => {});
         followUp.current = setTimeout(() => {
-            const style = amount === 10 ? ImpactFeedbackStyle.Medium : ImpactFeedbackStyle.Light;
+            const style = amount === 10 ? ImpactFeedbackStyle.Heavy : ImpactFeedbackStyle.Medium;
             impactAsync(style).catch(() => {});
         }, followUpDelay);
     }

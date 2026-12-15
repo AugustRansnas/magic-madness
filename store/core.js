@@ -1,5 +1,5 @@
 import {Dimensions} from "react-native";
-import {rgbaThemes} from "../constants/themes";
+import {getSeatColorIndex, rgbaThemes} from "../constants/themes";
 
 const windowWidth = Dimensions.get('window').width;
 const windowHeight = Dimensions.get('window').height;
@@ -10,31 +10,18 @@ const playerThemes = [
     rgbaThemes.SWAMP,
     rgbaThemes.FOREST,
     rgbaThemes.PLAINS,
-    rgbaThemes.PURPLE
+    rgbaThemes.GOLD
 ]
 
 export function getWindow() {
     return {windowWidth, windowHeight};
 }
 
-export function getDefaultTheme(id) {
-    switch (id) {
-        case 1:
-            return rgbaThemes.MOUNTAIN;
-        case 2:
-            return rgbaThemes.ISLAND;
-        case 3:
-            return rgbaThemes.SWAMP;
-        case 4:
-            return rgbaThemes.FOREST;
-        case 5:
-            return rgbaThemes.PLAINS;
-        case 6:
-            return rgbaThemes.PURPLE;
-    }
+export function getDefaultTheme(id, seatCount) {
+    return playerThemes[getSeatColorIndex(id, seatCount)];
 }
 
-function createPlayer(id) {
+function createPlayer(id, seatCount) {
     return {
         id,
         life: 40,
@@ -42,7 +29,7 @@ function createPlayer(id) {
         commanderDamage: {
 
         },
-        theme: getDefaultTheme(id)
+        theme: getDefaultTheme(id, seatCount)
     }
 }
 export function createInitialState() {
@@ -53,8 +40,7 @@ export function createInitialState() {
             createPlayer(2)
         ],
         settings: {
-            startingLife: 40,
-            backgroundAnimationEnabled: false
+            startingLife: 40
         }
     }
 }
@@ -62,9 +48,13 @@ export function createInitialState() {
 export function setNumberOfPlayers(state, count) {
     if (!Number.isInteger(count) || count < 2 || count > 6 || count === state.players.length) return state;
 
-    const players = state.players.slice(0, count);
+    const players = state.players.slice(0, count).map(player => {
+        const previousDefault = getDefaultTheme(player.id, state.players.length);
+        if (player.theme !== previousDefault) return player;
+        return {...player, theme: getDefaultTheme(player.id, count)};
+    });
     while (players.length < count) {
-        players.push(createPlayer(players.length + 1));
+        players.push(createPlayer(players.length + 1, count));
     }
     return resetLife({...state, players});
 }
@@ -219,20 +209,6 @@ export function switchTheme(state, player) {
     return updatePlayer(state, player, {
         theme: shouldStartOver ? playerThemes[0] : playerThemes[playerThemeIndex + 1]
     });
-}
-
-export function isBackgroundAnimationEnabled(state) {
-    return state.settings.backgroundAnimationEnabled;
-}
-
-export function toggleBackgroundAnimation(state) {
-    return {
-        ...state,
-        settings: {
-            ...state.settings,
-            backgroundAnimationEnabled: !state.settings.backgroundAnimationEnabled
-        }
-    }
 }
 
 export function configureSeat(state, {id, theme, partner}) {

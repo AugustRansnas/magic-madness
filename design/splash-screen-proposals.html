@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash screen studies · Magic Madness</title>
+<style>
+@font-face {
+    font-family: Exo;
+    src: url("../node_modules/@expo-google-fonts/exo/600SemiBold/Exo_600SemiBold.ttf") format("truetype");
+    font-weight: 600;
+    font-display: swap;
+}
+:root {
+    color: #242927;
+    background: #f0eee8;
+    font: 16px/1.5 "Avenir Next", Avenir, "Trebuchet MS", sans-serif;
+    --board: #191c22;
+    --silver: #e8eded;
+    --cyan: #a4d5da;
+    --serif: Baskerville, Georgia, serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main {
+    width: min(1112px, calc(100% - 64px));
+    margin: auto;
+    padding: clamp(32px, 7vw, 88px) 0 56px;
+}
+header { border-bottom: 1px solid #aeb3a9; padding-bottom: 20px; }
+h1 {
+    margin: 0;
+    font: 400 clamp(2.5rem, 6vw, 4.65rem)/.95 var(--serif);
+    letter-spacing: -.042em;
+}
+header p { margin: 12px 0 0; color: #535b55; }
+.studies {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 24px;
+}
+figure { margin: 0; min-width: 0; }
+.screen {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 393 / 852;
+    background: var(--board);
+    color: var(--silver);
+    border-radius: 12px;
+    container-type: inline-size;
+}
+.art {
+    width: 51%;
+    aspect-ratio: 1;
+    display: grid;
+    place-content: center;
+    text-align: center;
+}
+.art img { width: 100%; display: block; }
+.bookplate {
+    font: 400 8cqw/.87 var(--serif);
+    letter-spacing: -.045em;
+    color: #f2ece1;
+    justify-items: start;
+    text-align: left;
+}
+.bookplate em {
+    color: var(--cyan);
+    font-size: .79em;
+    padding-left: .06em;
+    margin-bottom: .12em;
+}
+.bookplate::after {
+    content: "";
+    width: 1.1em;
+    border-bottom: 1px solid #78868a;
+    margin: .55em 0 0 .06em;
+}
+.silver {
+    justify-items: center;
+    font: 600 5.2cqw/1 Exo, "Avenir Next", sans-serif;
+    letter-spacing: -.035em;
+    white-space: nowrap;
+}
+.silver::after {
+    content: "";
+    width: 100%;
+    margin-top: .32em;
+    border-bottom: 1px solid var(--cyan);
+}
+figcaption { padding-top: 14px; }
+h2 { font-size: 1rem; font-weight: 600; line-height: 1.2; margin: 0; }
+figcaption p { margin: 5px 0 0; color: #535b55; font-size: .87rem; }
+@media (max-width: 900px) { .studies { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+    main { width: calc(100% - 32px); }
+    .studies { gap: 22px 14px; }
+    .screen { border-radius: 8px; }
+}
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>Magic Madness</h1>
+        <p>Launch screen studies shown at the same phone proportions.</p>
+    </header>
+    <section class="studies" aria-label="Splash screen alternatives">
+        <figure>
+            <div class="screen">
+                <div class="art">
+                    <img src="launch-wordmark.png" alt="magic madness">
+                </div>
+            </div>
+            <figcaption>
+                <h2>Stacked wordmark</h2>
+                <p>Lowercase Exo and a small cyan diamond.</p>
+            </figcaption>
+        </figure>
+        <figure>
+            <div class="screen">
+                <div class="art bookplate"><em>magic</em> <span>madness</span></div>
+            </div>
+            <figcaption>
+                <h2>Bookplate</h2>
+                <p>Offset serif lettering with a small printer’s rule.</p>
+            </figcaption>
+        </figure>
+        <figure>
+            <div class="screen">
+                <div class="art">
+                    <img src="../assets/launch-arcane-lens.png" alt="Magic Madness beneath the Arcane Lens emblem">
+                </div>
+            </div>
+            <figcaption>
+                <h2>Arcane Lens</h2>
+                <p>The current splash. The menu emblem above a letter-spaced title.</p>
+            </figcaption>
+        </figure>
+        <figure>
+            <div class="screen">
+                <div class="art silver"><span>magic madness</span></div>
+            </div>
+            <figcaption>
+                <h2>Silver line</h2>
+                <p>One line of Exo with a fine cyan underline.</p>
+            </figcaption>
+        </figure>
+    </section>
+</main>
+</body>
+</html>
