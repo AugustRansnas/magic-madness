@@ -16,6 +16,7 @@ import useSeatHighlight from "./useSeatHighlight";
 
 const stripInk = "#e4e6eb";
 const stripAccent = "#9098a5";
+const premiumInk = "#5badaf";
 const openLogoLift = 28;
 const lensStuds = [
     {x: 50.5, y: 30},
@@ -25,11 +26,16 @@ const lensStuds = [
 
 const dice = [4, 6, 8, 20, 10, 12];
 
-function Choice({label, selected, onPress, disabled, icon, strip, accessibilityLabel = label}) {
+function Choice({label, selected, selectedInk, onPress, disabled, icon, strip, accessibilityLabel = label}) {
     return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{selected: !!selected, disabled: !!disabled}}
         disabled={disabled} onPress={onPress}
-        style={({pressed}) => [styles.choice, strip && styles.stripChoice, selected && styles.selected, selected && strip && styles.stripSelected, {opacity: pressed || disabled ? 0.6 : 1}]}>
-        {icon}<Text style={[styles.label, strip && styles.stripLabel]}>{label}</Text>
+        style={({pressed}) => [
+            styles.choice,
+            strip && styles.stripChoice,
+            selected && !selectedInk && (strip ? styles.stripSelected : styles.selected),
+            {opacity: pressed || disabled ? 0.6 : 1},
+        ]}>
+        {icon}<Text style={[styles.label, strip && styles.stripLabel, selected && selectedInk && {color: selectedInk}]}>{label}</Text>
     </Pressable>;
 }
 
@@ -140,13 +146,14 @@ export default function Menu({children}) {
             ...rows.map(players => players[players.length - 1].id),
             ...rows.filter(players => players.length > 1).reverse().map(players => players[0].id),
         ];
+        setBar(null);
         setResult({
             kind: "seat", order, winner: order[roll(order.length) - 1], animate: !reduceMotion, id: ++rollId.current,
         });
     }
     function toggleMenu() {
         setBar(bar ? null : "main");
-        setResult(null);
+        if (result?.kind !== "seat") setResult(null);
     }
     const strip = (
             <Animated.View pointerEvents={isOpen ? "auto" : "none"} style={[styles.bar, {height: opening.interpolate({inputRange: [0, 1], outputRange: [0, 76]})}]}>
@@ -158,7 +165,8 @@ export default function Menu({children}) {
                     <Choice strip label="Dice" icon={<DiceIcon width={28} height={28} color={stripInk}/>} onPress={() => setBar("dice")}/>
                     <Choice strip label="Premium"
                         selected={premium.animated}
-                        icon={<Text style={styles.lifeIcon}>{premium.animated ? "✦" : "✧"}</Text>}
+                        selectedInk={premiumInk}
+                        icon={<Text style={[styles.lifeIcon, premium.animated && {color: premiumInk}]}>{premium.animated ? "✦" : "✧"}</Text>}
                         onPress={openPremium}/>
                 </>}
                 {bar === "seats" && <>

@@ -1,8 +1,15 @@
 import {File, Paths} from 'expo-file-system';
 import {createInitialState, getDefaultTheme} from './core';
+import {isPlayerCounter} from '../constants/playerCounters';
 
 const slots = [0, 1].map(i => new File(Paths.document, 'game-v1-' + i + '.json'));
 let revision = 0;
+
+function validCounters(counters) {
+    return counters === undefined || (counters !== null && typeof counters === 'object' &&
+        !Array.isArray(counters) && Object.entries(counters).every(([key, value]) =>
+            isPlayerCounter(key) && Number.isSafeInteger(value) && value >= 0));
+}
 
 export function decodeGame(text) {
     const record = JSON.parse(text);
@@ -11,7 +18,7 @@ export function decodeGame(text) {
         !Number.isSafeInteger(startingLife) || startingLife < 1 ||
         !Array.isArray(players) || players.length < 2 || players.length > 6) return null;
     const valid = players.every((p, index) => p?.id === index + 1 && Number.isSafeInteger(p.life) &&
-        typeof p.partner === 'boolean' &&
+        typeof p.partner === 'boolean' && validCounters(p.counters) &&
         p.commanderDamage && typeof p.commanderDamage === 'object' && !Array.isArray(p.commanderDamage) &&
         Object.entries(p.commanderDamage).every(([key, n]) => {
             const [seat] = key.split(':');
@@ -22,7 +29,7 @@ export function decodeGame(text) {
     if (!valid) return null;
     return {
         ...record,
-        players: players.map(p => ({...p, theme: getDefaultTheme(p.id, players.length)})),
+        players: players.map(p => ({...p, counters: p.counters ?? {}, theme: getDefaultTheme(p.id, players.length)})),
     };
 }
 

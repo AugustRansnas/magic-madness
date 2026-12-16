@@ -6,7 +6,7 @@ import ExoText from "../buildingblocks/ExoText";
 const repeatDelay = 500;
 const followUpDelay = 65;
 
-export default function DamageButton({label, symbol, onAdjust, textStyle}) {
+export default function DamageButton({label, symbol, onAdjust, textStyle, style, disabled}) {
     const interval = useRef(null);
     const followUp = useRef(null);
     const held = useRef(false);
@@ -37,7 +37,8 @@ export default function DamageButton({label, symbol, onAdjust, textStyle}) {
         <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
-            style={({pressed}) => [styles.half, pressed && styles.highlight]}
+            disabled={disabled}
+            style={({pressed}) => [styles.half, style, pressed && styles.highlight]}
             onPressIn={() => { held.current = false; }}
             onPressOut={stopRepeat}
             onLongPress={() => {

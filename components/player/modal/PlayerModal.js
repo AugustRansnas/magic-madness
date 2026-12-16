@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import {
     Modal,
     StyleSheet,
@@ -9,9 +9,14 @@ import {
 import ExoText from "../../buildingblocks/ExoText";
 import CommanderDamage from "./CommanderDamage";
 
-export default function PlayerModal({player, playerHeight, lifeTotalOffset = 0}) {
+export default function PlayerModal({player, isOut, playerHeight, skullTarget, lifeTotalOffset = 0}) {
     const [playerModalVisible, setPlayerModalVisible] = useState(false);
+    const open = () => setPlayerModalVisible(true);
     const close = () => setPlayerModalVisible(false);
+
+    useEffect(() => {
+        if (isOut) setPlayerModalVisible(false);
+    }, [isOut]);
 
     return (
         <>
@@ -35,12 +40,16 @@ export default function PlayerModal({player, playerHeight, lifeTotalOffset = 0})
                 </View>
             </Modal>
 
+            {skullTarget && (
+                <Pressable accessible={false} importantForAccessibility="no"
+                    style={[styles.openTarget, skullTarget]} onPress={open}/>
+            )}
             <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={"Commander damage for seat " + player.id}
                 accessibilityValue={{text: player.life + " life"}}
-                style={[styles.playerModalButton, {top: Math.max(0, (playerHeight / 2) - 40 + lifeTotalOffset)}]}
-                onPress={() => setPlayerModalVisible(true)}
+                style={[styles.openTarget, styles.playerModalButton, {top: Math.max(0, (playerHeight / 2) - 40 + lifeTotalOffset)}]}
+                onPress={open}
             />
         </>
     );
@@ -80,9 +89,11 @@ const styles = StyleSheet.create({
         backgroundColor: "#1a1a1a",
         overflow: "hidden",
     },
-    playerModalButton: {
+    openTarget: {
         position: "absolute",
         alignSelf: "center",
+    },
+    playerModalButton: {
         borderRadius: 20,
         padding: 40,
         elevation: 2,

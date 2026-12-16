@@ -1,5 +1,6 @@
 import {Dimensions} from "react-native";
 import {getSeatColorIndex, rgbaThemes} from "../constants/themes";
+import {isPlayerCounter} from "../constants/playerCounters";
 
 const windowWidth = Dimensions.get('window').width;
 const windowHeight = Dimensions.get('window').height;
@@ -26,6 +27,7 @@ function createPlayer(id, seatCount) {
         id,
         life: 40,
         partner: false,
+        counters: {},
         commanderDamage: {
 
         },
@@ -68,7 +70,8 @@ export function getDeadPlayerFlags(state) {
     state.players.forEach((player) => {
         const hasLethalCommanderDamage = Object.values(player.commanderDamage)
             .some((damage) => damage >= 21);
-        if (player.id >= 1 && player.id <= 6 && (player.life <= 0 || hasLethalCommanderDamage)) {
+        const hasLethalPoison = (player.counters?.poison ?? 0) >= 10;
+        if (player.id >= 1 && player.id <= 6 && (player.life <= 0 || hasLethalCommanderDamage || hasLethalPoison)) {
             deadFlags[player.id - 1] = 1;
         }
     });
@@ -86,6 +89,17 @@ function updatePlayer(state, player, updateValue) {
                 return result.concat(p);
             }, [])
     }
+}
+
+export function adjustCounter(state, {id, key, delta}) {
+    if (!isPlayerCounter(key) || !Number.isSafeInteger(delta)) return state;
+    const player = state.players.find(p => p.id === id);
+    if (!player) return state;
+
+    const previous = player.counters?.[key] ?? 0;
+    const next = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, previous + delta));
+    if (previous === next) return state;
+    return updatePlayer(state, player, {counters: {...player.counters, [key]: next}});
 }
 
 function doDamage({player, dmgValue}) {
@@ -158,7 +172,7 @@ export function resetLife(state) {
     return {
         ...state,
         players: state.players.map((player) => (
-            {...player, life: state.settings.startingLife, partner: false, commanderDamage: {}}
+            {...player, life: state.settings.startingLife, partner: false, commanderDamage: {}, counters: {}}
         ))
     }
 }

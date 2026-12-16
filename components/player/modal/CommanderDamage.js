@@ -8,6 +8,7 @@ import DamageButton from "../DamageButton";
 import DamageTotal from "../DamageTotal";
 import SpectralSkull from "../SpectralSkull";
 import useRecentAdjustment from "../useRecentAdjustment";
+import PlayerCounters from "./PlayerCounters";
 import ExoText, {ExoTextColor} from "../../buildingblocks/ExoText";
 import BackgroundShader from "../../shaders/BackgroundShader";
 
@@ -35,12 +36,23 @@ const splitDivider = {
     [-90]: "borderLeftWidth",
 };
 
+const countersWidth = 92;
+const countersHeight = 44;
+const countersInset = 8;
+const countersCorner = {
+    0: {top: countersInset, left: countersInset, width: countersWidth, height: countersHeight},
+    90: {top: countersInset, right: countersInset, width: countersHeight, height: countersWidth},
+    180: {bottom: countersInset, right: countersInset, width: countersWidth, height: countersHeight},
+    [-90]: {bottom: countersInset, left: countersInset, width: countersHeight, height: countersWidth},
+};
+
 function CommanderCounter({seatId, currentPlayer, dispatch, rotation, partner, expanded, partnerDamage, toggleSplit}) {
     const commanderId = partner ? seatId + ":2" : seatId;
     const [recentDamage, recordAdjustment] = useRecentAdjustment(commanderId);
     const damage = currentPlayer.commanderDamage[commanderId] || 0;
     const recentLabel = recentDamage ? (recentDamage > 0 ? "+" : "−") + Math.abs(recentDamage) : null;
     const orientation = {transform: [{rotate: rotation + "deg"}]};
+    const sideways = Math.abs(rotation) === 90;
     const sourceLabel = expanded ? (partner ? "B" : "A") : partnerDamage > 0 ? "B " + partnerDamage : null;
     const sourceName = partner ? ", commander B" : expanded ? ", commander A" : "";
 
@@ -65,24 +77,28 @@ function CommanderCounter({seatId, currentPlayer, dispatch, rotation, partner, e
                 label={"Add damage from seat " + seatId + sourceName}
                 onAdjust={amount => adjust(actions.ADD_COMMANDER_DAMAGE, amount)}/>
             <View pointerEvents="box-none" style={styles.counter}>
-                <View pointerEvents="box-none" style={orientation}>
-                    <View pointerEvents="none" style={[styles.source, expanded && styles.compactSource]}>
-                        <DamageTotal value={damage} recent={recentLabel} textStyle={expanded ? [styles.counterText, styles.compactCounter] : styles.counterText}
-                            recentStyle={expanded ? styles.compactRecent : styles.recentDamageText}/>
-                        {sourceLabel && <ExoText style={styles.sourceLabel}>{sourceLabel}</ExoText>}
-                    </View>
-                    <Pressable accessibilityRole="button"
-                        accessibilityLabel={(expanded ? "Collapse" : "Split") + " commander damage for seat " + seatId + sourceName}
-                        accessibilityState={{expanded}}
-                        accessibilityValue={{text: damage + " commander damage" + (!expanded && partnerDamage > 0 ? ", commander B has " + partnerDamage : "")}}
-                        onPress={toggleSplit} style={StyleSheet.absoluteFill}/>
+                <View pointerEvents="none" style={[styles.source, expanded && styles.compactSource, orientation]}>
+                    <DamageTotal value={damage} recent={recentLabel} textStyle={expanded ? [styles.counterText, styles.compactCounter] : styles.counterText}
+                        recentStyle={expanded ? styles.compactRecent : styles.recentDamageText}/>
+                    {sourceLabel && <ExoText style={styles.sourceLabel}>{sourceLabel}</ExoText>}
                 </View>
+                <Pressable accessibilityRole="button"
+                    accessibilityLabel={(expanded ? "Collapse" : "Split") + " commander damage for seat " + seatId + sourceName}
+                    accessibilityState={{expanded}}
+                    accessibilityValue={{text: damage + " commander damage" + (!expanded && partnerDamage > 0 ? ", commander B has " + partnerDamage : "")}}
+                    accessibilityActions={[{name: "activate"}]}
+                    onAccessibilityAction={({nativeEvent}) => {
+                        if (nativeEvent.actionName === "activate") toggleSplit();
+                    }}
+                    onAccessibilityTap={toggleSplit}
+                    onLongPress={toggleSplit}
+                    style={[styles.splitTarget, sideways && styles.splitTargetSideways]}/>
             </View>
         </View>
     );
 }
 
-function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onClose, shaderEnabled, showSkull}) {
+function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onClose, onOpenCounters, shaderEnabled, showSkull}) {
     const [collapsed, setCollapsed] = useState(false);
     const darkInk = useContext(ExoTextColor);
     const expanded = player.partner && !collapsed;
@@ -94,25 +110,27 @@ function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onCl
         : null;
 
     if (player.id === currentPlayer.id) {
+        const orientation = {transform: [{rotate: rotation + "deg"}]};
         return (
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="You, close commander damage"
-                onPress={onClose}
-                style={slotStyle}
-            >
-                {({pressed}) => (
-                    <>
-                        {skull}
-                        <View pointerEvents="none" style={[styles.dimOverlay, darkInk && styles.silverOverlay,
-                            pressed && (darkInk ? styles.silverPressedOverlay : styles.pressedOverlay)]}/>
-                        <View pointerEvents="none" style={[styles.closeMark, {transform: [{rotate: rotation + "deg"}]}]}>
-                            <ExoText style={styles.youText}>YOU</ExoText>
-                            <ExoText style={styles.closeIcon}>×</ExoText>
+            <View style={slotStyle}>
+                {skull}
+                <Pressable accessible={false} onPress={onClose}
+                    style={({pressed}) => [styles.dimOverlay, darkInk && styles.silverOverlay,
+                        pressed && (darkInk ? styles.silverPressedOverlay : styles.pressedOverlay)]}/>
+                <Pressable accessibilityRole="button" accessibilityLabel="You, close commander damage"
+                    onPress={onClose} style={[styles.closeMark, orientation]}>
+                    <ExoText style={styles.youText}>YOU</ExoText>
+                    <ExoText style={styles.closeIcon}>×</ExoText>
+                </Pressable>
+                <View pointerEvents="box-none" style={[styles.countersAnchor, countersCorner[rotation]]}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Edit your counters"
+                        onPress={onOpenCounters} style={[styles.openCounters, orientation]}>
+                        <View style={[styles.countersOutline, darkInk && styles.countersOutlineDark]}>
+                            <ExoText style={styles.countersLabel}>Counters</ExoText>
                         </View>
-                    </>
-                )}
-            </Pressable>
+                    </Pressable>
+                </View>
+            </View>
         );
     }
 
@@ -138,6 +156,7 @@ function PlayerSlot({player, currentPlayer, dispatch, rotation, allPlayers, onCl
 
 export default function CommanderDamage({player, onClose}) {
     const {state, dispatch} = useStore();
+    const [showCounters, setShowCounters] = useState(false);
     const currentPlayer = state.players.find(p => p.id === player.id);
     const rows = core.getPlayerRows(state);
     const numPlayers = core.getNumberOfPlayers(state);
@@ -148,30 +167,43 @@ export default function CommanderDamage({player, onClose}) {
 
     return (
         <View style={styles.container}>
-            {shaderEnabled && <BackgroundShader/>}
-            {rows.map((row, rowIndex) => (
-                <View key={rowIndex} style={[styles.row, {height: getRowHeight(numPlayers, row.type)}]}>
-                    {row.players.map((p) => (
-                        <ExoTextColor.Provider key={p.id} value={!shaderEnabled && p.theme === rgbaThemes.PLAINS ? silverSeatInk : null}>
-                            <PlayerSlot
-                                allPlayers={state.players}
-                                player={p}
-                                currentPlayer={currentPlayer}
-                                dispatch={dispatch}
-                                rotation={viewerRotation}
-                                onClose={onClose}
-                                shaderEnabled={shaderEnabled}
-                                showSkull={shaderEnabled && Boolean(deadFlags[p.id - 1])}
-                            />
-                        </ExoTextColor.Provider>
-                    ))}
-                </View>
-            ))}
-            <View pointerEvents="none" style={[styles.titleAnchor, {top: titleTop}]}>
-                <View style={{transform: [{rotate: viewerRotation + "deg"}]}}>
-                    <ExoText style={styles.titleText}>Commander damage</ExoText>
+            <View style={styles.container} pointerEvents={showCounters ? "none" : "auto"}
+                accessibilityElementsHidden={showCounters}
+                importantForAccessibility={showCounters ? "no-hide-descendants" : "auto"}>
+                {shaderEnabled && <BackgroundShader/>}
+                {rows.map((row, rowIndex) => (
+                    <View key={rowIndex} style={[styles.row, {height: getRowHeight(numPlayers, row.type)}]}>
+                        {row.players.map((p) => (
+                            <ExoTextColor.Provider key={p.id} value={!shaderEnabled && p.theme === rgbaThemes.PLAINS ? silverSeatInk : null}>
+                                <PlayerSlot
+                                    allPlayers={state.players}
+                                    player={p}
+                                    currentPlayer={currentPlayer}
+                                    dispatch={dispatch}
+                                    rotation={viewerRotation}
+                                    onClose={onClose}
+                                    onOpenCounters={() => setShowCounters(true)}
+                                    shaderEnabled={shaderEnabled}
+                                    showSkull={shaderEnabled && Boolean(deadFlags[p.id - 1])}
+                                />
+                            </ExoTextColor.Provider>
+                        ))}
+                    </View>
+                ))}
+                <View pointerEvents="none" style={[styles.titleAnchor, {top: titleTop}]}>
+                    <View style={{transform: [{rotate: viewerRotation + "deg"}]}}>
+                        <ExoText style={styles.titleText}>Commander damage</ExoText>
+                    </View>
                 </View>
             </View>
+            {showCounters && (
+                <PlayerCounters counters={currentPlayer.counters} rotation={viewerRotation}
+                    onBack={() => setShowCounters(false)}
+                    onAdjust={(key, delta) => dispatch({
+                        type: actions.ADJUST_COUNTER,
+                        data: {id: currentPlayer.id, key, delta},
+                    })}/>
+            )}
         </View>
     );
 }
@@ -213,15 +245,25 @@ const styles = StyleSheet.create({
     pressedOverlay: {backgroundColor: "rgba(0,0,0,0.3)"},
     silverOverlay: {backgroundColor: "rgba(0,0,0,0.12)"},
     silverPressedOverlay: {backgroundColor: "rgba(0,0,0,0.04)"},
-    closeMark: {alignItems: "center", minWidth: 42},
+    closeMark: {alignItems: "center", justifyContent: "center", minWidth: 56, minHeight: 54},
+    countersAnchor: {position: "absolute", justifyContent: "center", alignItems: "center"},
+    openCounters: {width: countersWidth, height: countersHeight, justifyContent: "center", alignItems: "center"},
+    countersOutline: {
+        borderWidth: 1,
+        borderColor: "rgba(255,255,255,0.55)",
+        borderRadius: 4,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+    },
+    countersOutlineDark: {borderColor: "rgba(20,29,35,0.60)"},
+    countersLabel: {fontSize: 15},
     youText: {
-        position: "absolute",
-        bottom: "100%",
         fontSize: 13,
-        letterSpacing: 1.5,
+        lineHeight: 15,
+        letterSpacing: 0.7,
         opacity: 0.8,
     },
-    closeIcon: {fontSize: 32, lineHeight: 34},
+    closeIcon: {fontSize: 34, lineHeight: 35},
     buttonText: {
         fontSize: 32,
         alignSelf: "center",
@@ -233,6 +275,8 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
     },
+    splitTarget: {position: "absolute", width: 64, height: 64, maxWidth: "38%", maxHeight: "85%"},
+    splitTargetSideways: {maxWidth: "85%", maxHeight: "38%"},
     compactButton: {fontSize: 23},
     compactCounter: {fontSize: 24, lineHeight: 27},
     compactRecent: {fontSize: 13, lineHeight: 15},
